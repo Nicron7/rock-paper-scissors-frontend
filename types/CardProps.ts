@@ -5,4 +5,5 @@ export interface CardProps {
   img: IconifyIcon;
   onClick: () => void;
   isClicked: boolean;
+  disableCards: boolean;
 }

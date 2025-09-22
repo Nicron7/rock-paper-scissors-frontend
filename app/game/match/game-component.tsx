@@ -6,20 +6,31 @@ import { Icon, IconifyIcon } from "@iconify-icon/react";
 import FistIcon from "@iconify-icons/game-icons/fist";
 import HandIcon from "@iconify-icons/game-icons/hand";
 import ScissorsIcon from "@iconify-icons/game-icons/scissors";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, number } from "motion/react";
 import CustomButton from "../../components/buttons/CustomButton";
 import { getSocket } from "@/app/socket";
 import LoaderCard from "@/app/components/LoaderCard";
+import { p, symbol } from "motion/react-client";
+import PlayersInRoom from "@/app/components/PlayersInRoom";
 
 interface GameResult {
   text: string;
   icon: string;
   styles: string;
+  points: {
+    number: number;
+    symbol: string;
+  };
 }
 
 interface ButtonProps {
   title: string;
   img: IconifyIcon;
+  move: string;
+}
+
+interface PlayedMovements {
+  id: string;
   move: string;
 }
 
@@ -35,7 +46,9 @@ export default function GameComponent() {
   const [confirmedPlayers, setConfirmedPlayers] = useState<string[]>([]);
   const [countDown, setCountDown] = useState<number | null>(null);
   const [players, setPlayers] = useState<{ id: string }[]>([]);
-  const [timeLimit, setTimeLimit] = useState<number>(0);
+  const [disableCards, setDisableCards] = useState<boolean>(false);
+  const [gameInitialized, setGameInitialized] = useState<boolean>(false);
+  const [playedMovements, setPlayedMovements] = useState<PlayedMovements[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const socketRef = useRef(getSocket());
 
@@ -60,6 +73,7 @@ export default function GameComponent() {
     const gameInit = (data: any) => {
       let countdown = data.countdown || 3;
       setCountDown(countdown);
+      setGameInitialized(true);
 
       const startTime = Date.now();
 
@@ -99,6 +113,7 @@ export default function GameComponent() {
     socket.on("rematch", gameInit);
 
     socket.on("roundStart", (data) => {
+      setPlayedMovements([]);
       setGameFinished(false);
       setWinner(undefined);
       setConfirmedPlayers([]);
@@ -109,7 +124,6 @@ export default function GameComponent() {
       ]);
 
       const { timeLimit, startAt } = data;
-      setTimeLimit(timeLimit);
 
       const endAt = startAt + timeLimit * 1000;
 
@@ -140,12 +154,7 @@ export default function GameComponent() {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
-      setMessages((prevMessages) => [
-        ...prevMessages,
-        `Ronda terminada:`,
-        ...data.players.map((p: any) => `${p.id} jugó ${p.move}`),
-      ]);
-
+      setPlayedMovements(data.players);
       setWinner(data.winner);
       setGameFinished(true);
     });
@@ -180,6 +189,7 @@ export default function GameComponent() {
   const hadleConfirmMove = () => {
     if (selectedMove === null) return;
     setConfirmed(true);
+    setDisableCards(true);
     socketRef.current.emit("playerMove", {
       roomId: "room1",
       move: selectedMove,
@@ -187,6 +197,7 @@ export default function GameComponent() {
   };
 
   const handlePlayAgain = () => {
+    setDisableCards(false);
     setConfirmed(false);
     setClicked(null);
     setSelectedMove(null);
@@ -216,20 +227,46 @@ export default function GameComponent() {
       ? {
           text: "¡Has ganado!",
           icon: "game-icons:laurel-crown",
-          styles: "text-slate-800",
+          styles: "text-emerald-700",
+          points: {
+            number: 20,
+            symbol: "+",
+          },
         }
       : winner === null
       ? {
           text: "Empate",
           icon: "game-icons:crossed-swords",
-          styles: "text-slate-800",
+          styles: "text-slate-500",
+          points: {
+            number: 5,
+            symbol: "+",
+          },
         }
       : {
           text: "Has perdido",
           icon: "game-icons:dead-head",
-          styles: "text-slate-800",
+          styles: "text-rose-800",
+          points: {
+            number: 20,
+            symbol: "-",
+          },
         },
   ].filter(Boolean);
+
+  if (!gameInitialized) {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="flex flex-col h-full items-center justify-center p-10 bg-slate-300 m-auto w-100 rounded-xl border-2 border-slate-600"
+      >
+        <h3 className="text-2xl text-slate-900 mb-4">Preparando partida...</h3>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-900"></div>
+      </motion.div>
+    );
+  }
 
   if (countDown !== null && countDown > 0) {
     return <LoaderCard countDown={countDown} />;
@@ -249,7 +286,7 @@ export default function GameComponent() {
           {gameResult.map((r, idx) => (
             <div
               className={
-                "flex flex-col items-center gap-2 mb-4 p-4 " + r.styles
+                "flex flex-col items-center gap-2 mb-5 px-4 text-slate-800"
               }
               key={idx}
             >
@@ -258,29 +295,80 @@ export default function GameComponent() {
                 width={100}
               />
               <p className="text-4xl font-bold">{r.text}</p>
+              <motion.p
+                initial={{ y: 50, opacity: 0 }}
+                animate={{ y: 0, opacity: 1, transition: { delay: 0.5 } }}
+                className={`text-2xl font-bold ${r.styles}`}
+              >
+                {r.points.symbol}
+                {r.points.number} puntos
+              </motion.p>
             </div>
           ))}
-          <p className="text-lg mb-2 font-medium text-slate-800">{`Players: ${confirmedPlayers.length}/${players.length}`}</p>
-          <div className="mb-5">
-            <div className="flex gap-2 mb-4 px-4 py-3 items-center bg-slate-400 rounded-xl border-2 border-slate-800">
-              {players.map((p) => (
+          <div className="flex items-center justify-between gap-2 w-full mb-10">
+            {" "}
+            {playedMovements
+              .sort((a, b) =>
+                a.id === playerId ? -1 : b.id === playerId ? 1 : 0
+              )
+              .map((p, i) => (
                 <div
-                  key={p.id}
-                  className="flex items-center"
+                  key={i}
+                  className={`flex flex-col gap-2 items-center`}
                 >
-                  <Icon
-                    icon="game-icons:character"
-                    width={25}
-                    className={`transition-all ${
-                      confirmedPlayers.includes(p.id)
-                        ? "text-indigo-800 drop-shadow-[0_0_8px_var(--color-indigo-700)]"
-                        : "text-slate-950"
-                    }`}
-                  />
+                  <motion.div
+                    initial={{ translateX: 0, translateY: 0 }}
+                    animate={{
+                      translateX:
+                        p.id === playerId
+                          ? [0, -8, 66, -5, 0]
+                          : [0, 8, -66, 5, 0],
+                      rotate: p.id === playerId ? [0, 42, 0] : [0, -42, 0],
+                      translateY: p.id === winner ? [0, -12, 0] : [0],
+                    }}
+                    transition={{
+                      translateX: { delay: 1, ease: "backInOut", duration: 1 },
+                      rotate: { delay: 1, ease: "backInOut", duration: 1 },
+                      translateY: {
+                        delay: 2,
+                        ease: "backIn",
+                        duration: 0.5,
+                        repeat: 2,
+                      },
+                    }}
+                  >
+                    <motion.div>
+                      <Icon
+                        icon={
+                          p.move === "piedra"
+                            ? FistIcon
+                            : p.move === "papel"
+                            ? HandIcon
+                            : ScissorsIcon
+                        }
+                        className={`text-slate-800  ${
+                          p.id === winner
+                            ? "animate-[changeColorWinner_.7s_ease-in-out_1.2s_forwards]"
+                            : winner === null
+                            ? ""
+                            : "animate-[changeColorLoser_.7s_ease-in-out_1.2s_forwards]"
+                        } ${p.id === playerId ? "" : "transorm scale-x-[-1]"}`}
+                        width={70}
+                      />
+                    </motion.div>
+                  </motion.div>
+                  <p className="text-slate-800 text-lg">
+                    {p.id === playerId ? "Has jugado " : "Tu rival jugó "}{" "}
+                    <span className="font-bold">{p.move}</span>
+                  </p>
                 </div>
               ))}
-            </div>
           </div>
+          <PlayersInRoom
+            players={players}
+            confirmedPlayers={confirmedPlayers}
+            playerId={playerId}
+          />
           <CustomButton
             text="Volver a jugar"
             icon="game-icons:rapidshare-arrow"
@@ -321,6 +409,7 @@ export default function GameComponent() {
                 img={b.img}
                 isClicked={clicked === b.move}
                 onClick={() => handlePlayerMove(b.move)}
+                disableCards={disableCards}
               />
             ))}
           </div>

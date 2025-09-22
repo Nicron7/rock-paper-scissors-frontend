@@ -3,3 +3,22 @@
 :root {
   background-color: var(--color-slate-100);
 }
+
+@keyframes changeColorWinner {
+  from {
+    color: var(--color-slate-800);
+  }
+
+  to {
+    color: var(--color-emerald-700);
+  }
+}
+@keyframes changeColorLoser {
+  from {
+    color: var(--color-slate-800);
+  }
+
+  to {
+    color: var(--color-rose-800);
+  }
+}
