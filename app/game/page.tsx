@@ -1,4 +1,4 @@
-import WaitingRoom from "./WatingRoom";
+import WaitingRoom from "./waiting-room";
 
 export default function Game() {
   return (

@@ -1,4 +1,4 @@
-import { Icon, IconifyIcon } from "@iconify-icon/react";
+import { Icon } from "@iconify-icon/react";
 import { Galindo } from "next/font/google";
 import type { CardProps } from "@/types/CardProps";
 
@@ -24,7 +24,7 @@ export default function Card({
       onClick={onClick}
       className={`flex flex-col items-center group p-4 gap-2 cursor-pointer border-2 transition-all rounded-xl shadow-[0_4px_0_var(--color-slate-900)]  ${
         disableCards && isClicked
-          ? "bg-indigo-900 border-indigo-500 shadow-none transform translate-y-1 pointer-events-none"
+          ? "bg-indigo-950 border-indigo-500 shadow-none transform translate-y-1 pointer-events-none"
           : disableCards
           ? disableStyles
           : isClicked
@@ -34,7 +34,7 @@ export default function Card({
     >
       <Icon
         icon={img}
-        width={100}
+        width={90}
         className={`${
           disableCards && isClicked
             ? "scale-110 rotate-12 text-indigo-500"

@@ -1,9 +1,7 @@
 "use client";
 
-import { Icon } from "@iconify-icon/react";
 import CustomButton from "../components/buttons/CustomButton";
 import { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { useRouter } from "next/navigation";
 import { getSocket } from "../socket";
 import PlayersInRoom from "../components/PlayersInRoom";
@@ -75,7 +73,7 @@ export default function WaitingRoom() {
 
   return (
     <div className="p-10 border-2 bg-slate-300 border-slate-600 rounded-xl w-100 flex flex-col items-center">
-      <h1 className="text-4xl text-center font-bold text-slate-900">
+      <h1 className="text-4xl text-center font-bold text-slate-900 mb-8">
         Waiting Room
       </h1>
       <PlayersInRoom
