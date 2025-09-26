@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
 import Card from "../../components/Card";
 import { Icon, IconifyIcon } from "@iconify-icon/react";
 import FistIcon from "@iconify-icons/game-icons/fist";
@@ -8,10 +7,10 @@ import HandIcon from "@iconify-icons/game-icons/hand";
 import ScissorsIcon from "@iconify-icons/game-icons/scissors";
 import { motion, AnimatePresence, Easing } from "motion/react";
 import CustomButton from "../../components/buttons/CustomButton";
-import { getSocket } from "@/app/socket";
 import LoaderCard from "@/app/components/LoaderCard";
 import PlayersInRoom from "@/app/components/PlayersInRoom";
 import NumbersAnimation from "@/app/components/NumbersAnimation";
+import { useGameSocket } from "@/app/hooks/useGameSocket";
 
 interface GameResult {
   text: string;
@@ -29,203 +28,30 @@ interface ButtonProps {
   move: string;
 }
 
-interface PlayedMovements {
-  id: string;
-  move: string;
-}
-interface PlayerHealth {
-  [playerId: string]: number;
-}
-
 export default function GameComponent() {
-  const [winner, setWinner] = useState<string | null | undefined>(undefined);
-  const [timeLeft, setTimeLeft] = useState<number | null>(null);
-  const [clicked, setClicked] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState<boolean>(false);
-  const [selectedMove, setSelectedMove] = useState<string | null>(null);
-  const [playerId, setPlayerId] = useState<string | undefined>(undefined);
-  const [confirmedPlayers, setConfirmedPlayers] = useState<string[]>([]);
-  const [countDown, setCountDown] = useState<number | null>(null);
-  const [players, setPlayers] = useState<{ id: string }[]>([]);
-  const [disableCards, setDisableCards] = useState<boolean>(false);
-  const [gameInitialized, setGameInitialized] = useState<boolean>(false);
-  const [playedMovements, setPlayedMovements] = useState<PlayedMovements[]>([]);
-  const [playerHealth, setPlayerHealth] = useState<PlayerHealth>({});
-  const [healthDamage, setHealthDamage] = useState<number>(0);
-  const [gameOver, setGameOver] = useState<boolean>(false);
-  const [gameWinner, setGameWinner] = useState<string | null>(null);
-  const [showBattleAnimation, setShowBattleAnimation] =
-    useState<boolean>(false);
-  const [battleStage, setBattleStage] = useState<
-    "moves" | "impact" | "damage" | "complete"
-  >("moves");
-  const [previousHealth, setPreviousHealth] = useState<PlayerHealth>({});
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const socketRef = useRef(getSocket());
-
-  useEffect(() => {
-    const socket = socketRef.current;
-
-    if (socket.connected) {
-      socket.emit("joinRoom", "room1");
-      setPlayerId(socket.id);
-      console.log("Me uní a la sala room1");
-      socket.emit("confirmPlayer", "room1");
-    } else {
-      socket.connect();
-      socket.once("connect", () => {
-        socket.emit("joinRoom", "room1");
-        setPlayerId(socket.id);
-        console.log("Me uní a la sala room1 tras conectar");
-        socket.emit("confirmPlayer", "room1");
-      });
-    }
-
-    const gameInit = (data: { countdown: number }) => {
-      const countdown = data.countdown || 3;
-      setCountDown(countdown);
-      setGameInitialized(true);
-      setGameOver(false);
-      setGameWinner(null);
-
-      const startTime = Date.now();
-
-      const interval = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - startTime) / 1000);
-        const remaining = Math.max(countdown - elapsed, 0);
-        setCountDown(remaining);
-
-        if (remaining <= 0) {
-          clearInterval(interval);
-          socket.emit("readyForRound", { roomId: "room1" });
-        }
-      }, 20);
-    };
-
-    socket.on("playersUpdate", (data) => {
-      setPlayers(data.players.map((id: string) => ({ id })));
-    });
-
-    socket.on("playAgainStatus", (data) => {
-      setConfirmedPlayers(data.confirmed);
-    });
-
-    socket.on("playAgainConfirmed", () => {
-      setGameOver(false);
-      setGameWinner(null);
-    });
-
-    socket.on("healthUpdate", (data) => {
-      setPlayerHealth(data.playerHealth);
-    });
-
-    socket.on("gameOver", (data) => {
-      setGameOver(true);
-      setGameWinner(data.winner);
-    });
-
-    socket.on("gameStart", gameInit);
-
-    socket.on("rematch", gameInit);
-
-    socket.on("roundStart", (data) => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      setPlayedMovements([]);
-      setWinner(undefined);
-      setConfirmedPlayers([]);
-
-      const { timeLimit, startAt } = data;
-
-      const endAt = startAt + timeLimit * 1000;
-
-      timerRef.current = setInterval(() => {
-        const now = Date.now();
-        const remaining = Math.max(Math.floor((endAt - now) / 1000), 0);
-        setTimeLeft(remaining);
-
-        if (remaining <= 0) {
-          clearInterval(timerRef.current!);
-          timerRef.current = null;
-        }
-      }, 1000);
-    });
-
-    socket.on("roundEnd", (data) => {
-      setTimeLeft(null);
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      setPreviousHealth({ ...playerHealth });
-      setPlayedMovements(data.players);
-      setWinner(data.winner);
-      setHealthDamage(data.healthDamage || 0);
-      setShowBattleAnimation(true);
-      setBattleStage("moves");
-      setTimeout(() => setBattleStage("impact"), 2500);
-      setTimeout(() => setBattleStage("damage"), 4500);
-      setTimeout(() => {
-        setBattleStage("complete");
-        setShowBattleAnimation(false);
-        if (!gameOver) {
-          setTimeout(() => {
-            setConfirmed(false);
-            setDisableCards(false);
-            setSelectedMove(null);
-            setClicked(null);
-            socket.emit("readyForRound", { roomId: "room1" });
-          }, 100);
-        } else {
-          return;
-        }
-      }, 6800);
-    });
-
-    return () => {
-      socket.off("playerJoined");
-      socket.off("playersUpdate");
-      socket.off("playAgainStatus");
-      socket.off("playAgainConfirmed");
-      socket.off("roundStart");
-      socket.off("autoMove");
-      socket.off("roundEnd");
-      socket.off("gameOver");
-      socket.off("healthUpdate");
-      socket.off("rematch");
-      socket.off("waitingForPlayers");
-      socket.off("gameStart");
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, []);
-
-  const handlePlayerMove = (move: string) => {
-    setClicked(move);
-    setSelectedMove(move);
-  };
-
-  const hadleConfirmMove = () => {
-    if (selectedMove === null) return;
-    setConfirmed(true);
-    setDisableCards(true);
-    socketRef.current.emit("playerMove", {
-      roomId: "room1",
-      move: selectedMove,
-    });
-  };
-
-  const handlePlayAgain = () => {
-    setDisableCards(false);
-    setConfirmed(false);
-    setClicked(null);
-    setSelectedMove(null);
-    socketRef.current.emit("playAgain", { roomId: "room1" });
-  };
+  const {
+    gameInitialized,
+    showBattleAnimation,
+    battleStage,
+    playedMovements,
+    playerHealth,
+    healthDamage,
+    winner,
+    gameWinner,
+    previousHealth,
+    countDown,
+    confirmedPlayers,
+    confirmed,
+    clicked,
+    timeLeft,
+    playerId,
+    gameOver,
+    players,
+    handlePlayAgain,
+    handleConfirmMove,
+    disableCards,
+    handlePlayerMove,
+  } = useGameSocket("room1");
 
   const Buttons: ButtonProps[] = [
     {
@@ -760,7 +586,7 @@ export default function GameComponent() {
             </div>
             <CustomButton
               text="Confirmar"
-              onClick={hadleConfirmMove}
+              onClick={handleConfirmMove}
               clicked={clicked}
               confirmed={confirmed}
               icon="game-icons:confirmed"

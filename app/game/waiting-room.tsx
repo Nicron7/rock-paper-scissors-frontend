@@ -4,6 +4,7 @@ import CustomButton from "../components/buttons/CustomButton";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSocket } from "../socket";
+import { motion } from "motion/react";
 import PlayersInRoom from "../components/PlayersInRoom";
 
 export default function WaitingRoom() {
@@ -72,7 +73,12 @@ export default function WaitingRoom() {
   };
 
   return (
-    <div className="p-10 border-2 bg-slate-300 border-slate-600 rounded-xl w-100 flex flex-col items-center">
+    <motion.div
+      initial={{ opacity: 0, scale: 0.5 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.5 }}
+      className="p-10 border-2 bg-slate-300 border-slate-600 rounded-xl w-100 flex flex-col items-center"
+    >
       <h1 className="text-4xl text-center font-bold text-slate-900 mb-8">
         Waiting Room
       </h1>
@@ -87,6 +93,6 @@ export default function WaitingRoom() {
         onClick={handleJoinRoom}
         icon="game-icons:punch"
       />
-    </div>
+    </motion.div>
   );
 }

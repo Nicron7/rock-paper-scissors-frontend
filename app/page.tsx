@@ -1,10 +1,8 @@
-import Link from "next/link";
-
+import MainCard from "./main-card";
 export default function Home() {
   return (
-    <div>
-      <h1>HOME</h1>
-      <Link href="/game">Game</Link>
+    <div className="flex flex-col h-screen items-center justify-center">
+      <MainCard />
     </div>
   );
 }
