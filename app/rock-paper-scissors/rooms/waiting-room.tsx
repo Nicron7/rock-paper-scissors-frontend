@@ -1,11 +1,11 @@
 "use client";
 
-import CustomButton from "../components/buttons/CustomButton";
+import CustomButton from "../../components/buttons/CustomButtonTwo";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSocket } from "../socket";
+import { getSocket } from "../../socket";
 import { motion } from "motion/react";
-import PlayersInRoom from "../components/PlayersInRoom";
+import PlayersInRoom from "../../components/PlayersInRoom";
 
 export default function WaitingRoom() {
   const [clicked, setClicked] = useState<null | string>("");
@@ -82,11 +82,14 @@ export default function WaitingRoom() {
       <h1 className="text-4xl text-center font-bold text-slate-900 mb-8">
         Waiting Room
       </h1>
-      <PlayersInRoom
-        players={players}
-        confirmedPlayers={confirmedPlayers}
-        playerId={playerId}
-      />
+      <div className="mb-6">
+        <PlayersInRoom
+          players={players}
+          confirmedPlayers={confirmedPlayers}
+          playerId={playerId}
+          label
+        />
+      </div>
       <CustomButton
         text="Unirse a la sala"
         clicked={clicked}

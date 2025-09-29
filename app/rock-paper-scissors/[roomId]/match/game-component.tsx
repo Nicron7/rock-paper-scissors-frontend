@@ -1,16 +1,17 @@
 "use client";
 
-import Card from "../../components/Card";
+import Card from "../../../components/cards/Card";
 import { Icon, IconifyIcon } from "@iconify-icon/react";
 import FistIcon from "@iconify-icons/game-icons/fist";
 import HandIcon from "@iconify-icons/game-icons/hand";
 import ScissorsIcon from "@iconify-icons/game-icons/scissors";
 import { motion, AnimatePresence, Easing } from "motion/react";
-import CustomButton from "../../components/buttons/CustomButton";
-import LoaderCard from "@/app/components/LoaderCard";
+import CustomButton from "../../../components/buttons/CustomButtonTwo";
 import PlayersInRoom from "@/app/components/PlayersInRoom";
 import NumbersAnimation from "@/app/components/NumbersAnimation";
 import { useGameSocket } from "@/app/hooks/useGameSocket";
+import { useParams } from "next/navigation";
+import CountdownCard from "@/app/components/cards/CountdownCard";
 
 interface GameResult {
   text: string;
@@ -29,6 +30,8 @@ interface ButtonProps {
 }
 
 export default function GameComponent() {
+  const params = useParams();
+  const roomId = params.roomId || "";
   const {
     gameInitialized,
     showBattleAnimation,
@@ -51,7 +54,7 @@ export default function GameComponent() {
     handleConfirmMove,
     disableCards,
     handlePlayerMove,
-  } = useGameSocket("room1");
+  } = useGameSocket(roomId);
 
   const Buttons: ButtonProps[] = [
     {
@@ -328,7 +331,7 @@ export default function GameComponent() {
   }
 
   if (countDown !== null && countDown > 0) {
-    return <LoaderCard countDown={countDown} />;
+    return <CountdownCard countDown={countDown} />;
   }
 
   return (
@@ -427,11 +430,14 @@ export default function GameComponent() {
                 </div>
               ))}
           </div> */}
-          <PlayersInRoom
-            players={players}
-            confirmedPlayers={confirmedPlayers}
-            playerId={playerId}
-          />
+          <div className="mb-6">
+            <PlayersInRoom
+              players={players}
+              confirmedPlayers={confirmedPlayers}
+              playerId={playerId}
+              label
+            />
+          </div>
           <CustomButton
             text="Volver a jugar"
             icon="game-icons:rapidshare-arrow"

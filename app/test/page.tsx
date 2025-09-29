@@ -1,12 +1,12 @@
 "use client";
 
 import { motion } from "motion/react";
-import CustomButton from "../components/buttons/CustomButton";
+import CustomButton from "../components/buttons/CustomButtonTwo";
 import type { IconifyIcon } from "@iconify/react";
 import FistIcon from "@iconify-icons/game-icons/fist";
 import HandIcon from "@iconify-icons/game-icons/hand";
 import ScissorsIcon from "@iconify-icons/game-icons/scissors";
-import Card from "../components/Card";
+import Card from "../components/cards/Card";
 import { Icon } from "@iconify-icon/react";
 
 type ButtonProps = {

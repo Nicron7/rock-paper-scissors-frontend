@@ -19,7 +19,7 @@ interface GameResult {
   healthDamage: number;
 }
 
-export function useGameSocket(roomId: string) {
+export function useGameSocket(roomId: string | string[]) {
   const [winner, setWinner] = useState<string | null | undefined>(undefined);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [clicked, setClicked] = useState<string | null>(null);
@@ -81,30 +81,33 @@ export function useGameSocket(roomId: string) {
       setWinner(data.winner);
       setHealthDamage(data.healthDamage || 0);
       setShowBattleAnimation(true);
+      setDisableCards(true);
+      setConfirmed(true);
 
-      setBattleStage("moves");
-      await sleep(2500);
-
-      setBattleStage("impact");
-      await sleep(2000);
-
-      setBattleStage("damage");
-      await sleep(2300);
-
-      setBattleStage("complete");
-      setShowBattleAnimation(false);
+      const animationPromise = (async () => {
+        setBattleStage("moves");
+        await sleep(2500);
+        setBattleStage("impact");
+        await sleep(2000);
+        setBattleStage("damage");
+        await sleep(2300);
+        setBattleStage("complete");
+        setShowBattleAnimation(false);
+      })();
+      await animationPromise;
 
       if (!gameOver) {
-        await sleep(100);
-        setConfirmed(false);
-        setDisableCards(false);
-        setSelectedMove(null);
-        setClicked(null);
-        socketRef.current.emit("readyForRound", { roomId: "room1" });
+        await sleep(50);
+
+        socketRef.current.emit("readyForRound", { roomId });
       }
     };
 
     const gameInit = (data: { countdown: number }) => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
       const countdown = data.countdown || 3;
       setCountDown(countdown);
       setGameInitialized(true);
@@ -120,6 +123,9 @@ export function useGameSocket(roomId: string) {
 
         if (remaining <= 0) {
           clearInterval(interval);
+          console.log(
+            `[${new Date().toLocaleTimeString()}] CLIENT: Emitiendo 'readyForRound'`
+          );
           socket.emit("readyForRound", { roomId });
         }
       }, 20);
@@ -143,6 +149,10 @@ export function useGameSocket(roomId: string) {
     });
 
     socket.on("gameOver", (data) => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
       setGameOver(true);
       setGameWinner(data.winner);
     });
@@ -151,22 +161,33 @@ export function useGameSocket(roomId: string) {
 
     socket.on("rematch", gameInit);
 
-    socket.on("roundStart", (data) => {
+    socket.on("roundStart", ({ timeLimit, endAt }) => {
+      console.log(
+        `[${new Date().toLocaleTimeString()}] CLIENT: Recibido 'roundStart'`
+      );
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+
+      const firstRemaining = Math.max(
+        Math.floor((endAt - Date.now()) / 1000),
+        0
+      );
+      console.log(timeLimit);
+
+      setTimeLeft(firstRemaining);
+      setConfirmed(false);
+      setDisableCards(false);
+      setSelectedMove(null);
+      setClicked(null);
       setPlayedMovements([]);
       setWinner(undefined);
       setConfirmedPlayers([]);
 
-      const { timeLimit, startAt } = data;
-
-      const endAt = startAt + timeLimit * 1000;
-
       timerRef.current = setInterval(() => {
         const now = Date.now();
-        const remaining = Math.max(Math.floor((endAt - now) / 1000), 0);
+        const remaining = Math.max(Math.ceil((endAt - now) / 1000), 0);
         setTimeLeft(remaining);
 
         if (remaining <= 0) {
